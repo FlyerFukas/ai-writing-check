@@ -4,7 +4,7 @@ Claude Code becerisi: Türkçe ve İngilizce metinlerde (makale, ödev, rapor, t
 
 Kurulum: bu klasörü `~/.claude/skills/yz-iz-denetimi/` olarak klonla.
 
-    git clone https://github.com/mrFurkan33333/yz-iz-denetimi ~/.claude/skills/yz-iz-denetimi
+    git clone https://github.com/FlyerFukas/yz-iz-denetimi ~/.claude/skills/yz-iz-denetimi
     py -m pip install python-docx pypdf requests
 
 Ayrıntı: `SKILL.md`. Betikler: `betikler/denetle.py`, `derlem_kur.py`, `kaynak_denetle.py`.
