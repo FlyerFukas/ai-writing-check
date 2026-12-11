@@ -1,6 +1,6 @@
 ---
 name: yz-iz-denetimi
-description: Uçtan uca YZ izi (AI slop) denetimi ve düzeltme önerisi. Makale, ödev, proje raporu, tez, başvuru metni, sunum notu, web sayfası metni, README gibi her türlü Türkçe ya da İngilizce metinde yapay zekâ kokan kelime, kalıp, ritim ve retorik izlerini tarar; metni aynı türdeki yayımlanmış metinlerden kurulan bir derlemle ve yazarın önceki metinleriyle kıyaslar; kaynakçadaki DOI'leri doğrular; gerekirse web'de arama yapar (alan derlemi, dergi ya da ders kuralları, YZ politikası, şüpheli kaynak); sonunda "iz, neden sorun, yerine ne" biçiminde önceliklendirilmiş öneri raporu (.docx) verir. Tetikleyiciler: "AI slop", "yapay zekâ izi", "YZ kokuyor mu", "insan yazısı gibi mi", "makaleyi denetle", "ödevi kontrol et", "metni temizle", "önceki makalelerle benzer mi", "üslup tutarlı mı", "kendi-intihal", "hakem ne der", "teslimden önce son kontrol".
+description: Uçtan uca YZ izi (AI slop) denetimi ve düzeltme önerisi. Makale, ödev, proje raporu, tez, başvuru metni, e-posta, teklif, sunum notu, web sayfası, sosyal medya gönderisi, öykü, README gibi her türlü Türkçe ya da İngilizce metinde yapay zekâ kokan kelime, kalıp, ritim, tekrar eden ifade ve biçim izlerini tarar; ölçüleri metnin dil türüne (akademik, teknik, iş, gündelik, web, sosyal, anlatı) göre yorumlar; metni aynı türdeki yayımlanmış metinlerden kurulan bir derlemle ve yazarın önceki metinleriyle kıyaslar; kaynakçadaki DOI'leri doğrular; gerekirse web'de arama yapar (alan derlemi, dergi ya da ders kuralları, YZ politikası, şüpheli kaynak); sonunda "iz, neden sorun, yerine ne" biçiminde önceliklendirilmiş öneri raporu (.docx) verir. Tetikleyiciler: "AI slop", "yapay zekâ izi", "YZ kokuyor mu", "insan yazısı gibi mi", "makaleyi denetle", "ödevi kontrol et", "metni temizle", "önceki makalelerle benzer mi", "üslup tutarlı mı", "kendi-intihal", "hakem ne der", "teslimden önce son kontrol".
 ---
 
 # YZ izi denetimi
@@ -13,7 +13,7 @@ Betikler: `~/.claude/skills/yz-iz-denetimi/betikler/`. Python için `py` kullan 
 
 ### 1. Bağlamı çıkar (soru sormadan, makul varsayılanla)
 - Metin dosyası (.docx, .pdf, .txt, .md). Metin sohbete yapıştırıldıysa çalışma klasörüne `.txt` olarak kaydet.
-- Tür: makale, ödev, rapor, tez, başvuru, web metni ya da README. Dil betikte kendiliğinden bulunur.
+- Dil türü: `akademik` (makale, tez, ödev), `teknik` (README, kılavuz, ders notu), `is` (e-posta, teklif, iş raporu), `gundelik` (mesaj, blog), `web` (site, ürün metni), `sosyal` (LinkedIn, X), `anlati` (öykü, deneme). Betik tahmin eder; emin olduğunda `--tur` ile ver. Aynı ölçü türe göre farklı okunur: akademik metinde "siz" dili ve ünlem iz, web metninde doğal; gündelik metinde "-mektedir" iz, akademikte değil.
 - Hedef: dergi, ders, hoca, kurum, site. Dosya adından, klasörden ve proje notlarından çıkar.
 - Yazarın önceki metinleri: aynı projedeki eski sürümler, yazarın yayımlanmış makaleleri, önceki ödevler. Varsa `--onceki` ile kullan.
 
@@ -27,12 +27,13 @@ Aşağıdakilerden işe yarayanı yap, hepsini değil:
 ### 3. Betikleri çalıştır
 ```
 py ~/.claude/skills/yz-iz-denetimi/betikler/derlem_kur.py --sorgu "<konu, İngilizce anahtar kelimeler>" --adet 40 --yil-ust 2022 --cikti denetim/derlem.json
-py ~/.claude/skills/yz-iz-denetimi/betikler/denetle.py METIN --derlem denetim/derlem.json --onceki ESKI1 ESKI2 --cikti denetim/olcum.md --json
+py ~/.claude/skills/yz-iz-denetimi/betikler/denetle.py METIN [--tur akademik] --derlem denetim/derlem.json --onceki ESKI1 ESKI2 --cikti denetim/olcum.md --json
 py ~/.claude/skills/yz-iz-denetimi/betikler/kaynak_denetle.py METIN --doi
 ```
-- Derlem yoksa `denetle.py` İngilizce için kaba bir genel akademik norm kullanır, Türkçe için yalnız ham değer verir.
+- Derlem yoksa `denetle.py` İngilizce akademik için kaba bir norm kullanır; diğer türlerde türün kaba bandıyla kıyaslar. Derlem artık tür profili ölçülerini de (cümle çeşitliliği, sözcük çeşitliliği, adlaştırma, 1./2. kişi...) saklar; akademik olmayan türde de aynı türden örneklerle `--klasor` derlemi kurmak en iyisidir (ör. şirketin eski e-postaları, sitenin eski metinleri).
 - Web metni, README gibi akademik olmayan metinde derlem ve kaynak denetimini atla; kelime, kalıp ve ritim bölümleri yeter.
-- Rapordaki bölümler: genel ölçüler ve derlem kıyası, özet, bölümler, kelime izleri, kalıp yapılar (satır numaralı), ritim, öncelikli paragraflar, önceki metinlerle kıyas (üslup benzerliği ve 8-gram örtüşme), en uzun cümleler.
+- Rapordaki bölümler: 0 kısa tablo (iz düzeyi DÜŞÜK/ORTA/YÜKSEK), 1 genel ölçüler ve derlem kıyası, 2 dil türü profili ve türden bağımsız sinyaller (tekdüze cümle ritmi, 8-20 kelime bandı, eşit paragraflar, cümle sonu sıfat-fiil, "-mektedir" yığılması), 3 özet, 4 bölümler, 5 kelime izleri (güçlü, orta, 2026 dönemi, Kobak listesi), 6 kalıplar (satır, bağlam, öneri, kaynak kodu), 7 tekrar eden kalıp ifadeler ve ritim, 8 biçim izleri, 9 öncelikli paragraflar, 10 en uzun cümleler, 11 tür dışı kalıplar, 12 önceki metinlerle kıyas.
+- Kaynak kodları ve araştırma dayanakları: `KAYNAKLAR.txt`. Uygulayıcı gözlemi (U) ve Türkçe gözlem (T) kodlu kalıplar zayıf kanıttır; raporda tek başına gerekçe yapma.
 
 ### 4. Bulguları bağlamında oku (asıl iş)
 Betik aday üretir, karar senindir. Öncelikli paragrafları ve kalıp satırlarını metnin içinde oku:
@@ -58,6 +59,11 @@ Sohbette kısa özet ver: en önemli 3-5 öneri ve rapor yolu. Metni baştan yen
 - Temkin kanıtla orantılı: güçlü bulguda temkin yok, zayıf bulguda bir tane.
 - Türkçe metinde Türkçe akademik gelenek esas: edilgen yapı tek başına iz değildir; "-mektedir" yığılması ve boş bağlaçlar ("bu bağlamda", "ayrıca") izdir.
 
+## Sistemi geliştirme
+- Yeni yanlış alarm ya da kaçan iz bulunca: örneği `testler/ornekler/` altına koy, beklentiyi `testler/calistir.py`'ye ekle, sözlüğü ya da ölçüyü düzelt, `py testler/calistir.py` hepsi geçmeden gönderme.
+- Yeni kalıp: `sozluk.py`'de `(regex, ad, öneri, kaynak, türler)` biçiminde ekle; kaynağını `KAYNAKLAR.txt`'ye yaz.
+- Değişiklikten sonra depoya commit ve push: `github.com/FlyerFukas/yz-iz-denetimi`.
+
 ## Ölçü eşikleri (yol gösterici)
 - Güçlü işaret kelimesi: her biri düzeltilir.
 - Orta işaret kelimesi: 1000 kelimede 15 üstü mekanik ses.
@@ -65,6 +71,8 @@ Sohbette kısa özet ver: en önemli 3-5 öneri ve rapor yolu. Metni baştan yen
 - Cümle uzunluğu sapması / ortalama < 0,35: tekdüze ritim.
 - 40 kelimeyi aşan cümle: bölme adayı.
 - Uzun tire: zayıf gösterge, ama yoğunsa (1000 kelimede 3 üstü) virgül, iki nokta ya da parantezle değiştir.
+- Cümle uzunluğu çeşitliliği (CV) 0,35 altı: tekdüze ritim. Cümlelerin %75'inden fazlası 8-20 kelime: 2026 model izi.
+- İz düzeyi puanı: 1000 kelimede ağırlıklı (güçlü kelime x3, türe uyan kalıp x2, 2026 kelimesi x1, orta kelime x0,5) + sinyal ve tür uyumsuzluğu. 3 altı düşük, 3-8 orta, 8 üstü yüksek.
 
 ## Dayanaklar
-Kobak vd. 2025 Science Advances (aşırı kelime listesi, `veri/excess_words.csv`); Liang vd. 2024 (ICLR hakem yorumları, arXiv özetleri); Reinhart vd. 2025 PNAS (cümle sonu sıfat-fiil, adlaştırma); Wikipedia "Signs of AI writing"; Retraction Watch (sohbet kalıntıları, beyan edilmeyen kullanım).
+Ayrıntı `KAYNAKLAR.txt`: Wikipedia "Signs of AI writing" (2026-12, dönem listeleri), Kobak vd. 2025, Liang vd. 2024, Reinhart vd. 2025 PNAS, Muñoz-Ortiz vd. 2023, Nieth vd. 2026 (türe duyarlı değerlendirme), Kendro vd. 2025 (sözcük çeşitliliği), Paech vd. 2025 Antislop, Shaib vd. 2025 (slop taksonomisi), uygulayıcı gözlemleri.

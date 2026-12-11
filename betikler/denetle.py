@@ -1,17 +1,18 @@
 """
-YZ izi (AI slop) denetimi: her turlu metin icin (makale, odev, rapor, tez, web metni, README).
+YZ izi (AI slop) denetimi: her turlu metin icin (makale, odev, rapor, tez, e-posta, web metni,
+sosyal medya, oyku, README). Turkce ve Ingilizce.
 
 Kullanim:
-  py denetle.py METIN [--cikti rapor.docx|rapor.md] [--derlem derlem.json]
-                      [--onceki dosya1 dosya2 ...] [--dil tr|en] [--json]
+  py denetle.py METIN [--tur akademik|is|gundelik|web|sosyal|anlati] [--cikti rapor.docx|rapor.md]
+                      [--derlem derlem.json] [--onceki dosya1 dosya2 ...] [--dil tr|en] [--json]
 
-  METIN     : .docx, .pdf, .txt ya da .md
-  --derlem  : derlem_kur.py ile kurulmus alan derlemi; olculer bu derlemin ceyrekleriyle kiyaslanir
+  --tur     : metnin dil turu; verilmezse tahmin edilir. Olculer bu ture gore yorumlanir.
+  --derlem  : derlem_kur.py ile kurulmus alan derlemi; olculer derlemin ceyrekleriyle kiyaslanir
   --onceki  : yazarin onceki metinleri; uslup benzerligi ve metin ortusmesi (kendi-intihal) olculur
-  --json    : ham olculeri JSON olarak da yazar (Claude'un oneri yazarken kullanmasi icin)
+  --json    : ham olculeri JSON olarak da yazar
 
-Hicbir bulgu tek basina "bunu yapay zeka yazdi" demek degildir. Ayni paragrafta ust uste
-binen isaretler duzeltme onceligini gosterir. Rapordaki 'Oncelikli paragraflar' bolumu bunu siralar.
+Hicbir bulgu tek basina "bunu yapay zeka yazdi" demek degildir. Ayni paragrafta ust uste binen
+isaretler duzeltme onceligini gosterir.
 """
 import argparse
 import csv
@@ -23,19 +24,20 @@ import sys
 from collections import Counter
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from ortak import oku, dil_bul, cumleler, bolumle, govde_al, olc, normlar  # noqa: E402
+from ortak import oku, dil_bul, cumleler, bolumle, govde_al, olc, normlar, temizle, paragraflar, uyar  # noqa: E402
 from sozluk import KELIME, KALIP, UCLU, ISLEV  # noqa: E402
+import ozellik  # noqa: E402
 
 KOK = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
 # Derlem verilmezse kullanilan kaba normlar: 41 makalelik Ingilizce sosyal bilim/veri derlemi
-# (ilk uygulama, 2026-11). Yalniz yol gosterir; alan derlemi kurmak her zaman daha iyi.
+# (ilk uygulama, 2026-11). Yalniz akademik Ingilizce icin yol gosterir.
 VARSAYILAN = {
-    "en": {"ad": "genel Ingilizce akademik (41 makale, kaba)",
+    "en": {"ad": "genel İngilizce akademik (41 makale, kaba)",
            "ozet": {"kelime": [154, 189, 225, 325], "cumleOrt": [22.2, 24.7, 28.5, 40], "sayi1000": [4.2, 6.2, 11.4, 30]},
            "govde": {"cumleOrt": [15.6, 20.6, 24.9, 30], "biz1000": [8.4, 14.8, 26.9, 40],
                      "temkin1000": [1.2, 4.0, 8.7, 15], "tire1000": [0.0, 0.6, 3.7, 8]}},
-    "tr": {"ad": "yok (Turkce icin derlem kurun)", "ozet": {}, "govde": {}},
+    "tr": {"ad": "yok (Türkçe için derlem kurun)", "ozet": {}, "govde": {}},
 }
 
 
@@ -43,18 +45,16 @@ def excess_listesi():
     yol = os.path.join(KOK, "veri", "excess_words.csv")
     if not os.path.exists(yol):
         return set()
+    siradan = {"across", "within", "between", "through", "research", "findings", "analysis", "conditions",
+               "address", "addresses", "showed", "including", "provide", "provides", "potential", "particularly"}
     with open(yol, encoding="utf-8") as f:
-        # Listede 'this, these, were' gibi gundelik kelimeler de var; bunlar gurultu yapar.
-        # Yalniz fiil/sifat/zarf ve 6+ harfli olanlari al, siradan olanlari at.
-        siradan = {"across", "within", "between", "through", "research", "findings", "analysis", "conditions",
-                   "address", "addresses", "showed", "including", "provide", "provides", "potential", "particularly"}
         return {r["word"] for r in csv.DictReader(f)
                 if r.get("type") == "style" and r.get("part_of_speech", "")[:3] in ("ver", "adj", "adv")
                 and len(r["word"]) >= 6 and r["word"] not in siradan}
 
 
 def kiyas(deger, norm):
-    if not norm:
+    if not norm or deger is None:
         return "-"
     if deger > norm[2]:
         return "ÜSTÜNDE" + (" (en yükseğinden de)" if len(norm) > 3 and deger > norm[3] else "")
@@ -64,34 +64,29 @@ def kiyas(deger, norm):
 
 
 def say(desen, t):
-    return len(re.findall(desen, t, re.I))
+    return len(re.findall(desen, t, re.I | re.M))
 
 
 def kelime_deseni(k):
-    # Turkce kokler ekle birlikte gecer: sonda \b koyma (ornek 'katkı sağla' -> 'katkı sağlamaktadır')
+    # Turkce kokler ekle birlikte gecer: sonda \b koyma ('katkı sağla' -> 'katkı sağlamaktadır')
     return rf"\b{re.escape(k)}" if " " in k or len(k) > 6 else rf"\b{re.escape(k)}\b"
 
 
-def paragraf_puanla(govde, dil, ex):
-    """Her paragrafa iz puani: A kelime x3, kalip x2, B kelime x1, uzun cumle x1, tire x1."""
+def tur_uyar(turler, tur):
+    return turler == "*" or tur in turler.split(",")
+
+
+def paragraf_puanla(govde, dil, tur):
+    """Her paragrafa iz puani: A kelime x3, tur-uyumlu kalip x2, C kelime x1, B kelime x1, uzun cumle x1, tire x1."""
     sonuc = []
-    satir_no = 0
-    for p in govde.split("\n"):
-        satir_no += 1
-        pt = p.strip()
-        if len(pt.split()) < 25 or pt.startswith("#") or " | " in pt:
+    for satir_no, pt in paragraflar(govde):
+        if len(pt.split()) < 25:
             continue
-        isaret = []
-        for k in KELIME[dil]["A"]:
-            n = say(kelime_deseni(k), pt)
-            isaret += [k] * n
+        isaret = [k for k in KELIME[dil]["A"] for _ in range(say(kelime_deseni(k), pt))]
         puan = 3 * len(isaret)
-        kal = []
-        for desen, ad, _ in KALIP[dil]:
-            n = say(desen, pt)
-            kal += [ad] * n
+        kal = [ad for desen, ad, _, _, turler in KALIP[dil] if tur_uyar(turler, tur) for _ in range(say(desen, pt))]
         puan += 2 * len(kal)
-        b = sum(say(kelime_deseni(k), pt) for k in KELIME[dil]["B"])
+        b = sum(say(kelime_deseni(k), pt) for k in KELIME[dil]["B"] + KELIME[dil]["C"])
         puan += b
         puan += sum(1 for s in cumleler(pt) if len(s.split()) > 40)
         puan += pt.count("—") + pt.count("–")
@@ -115,23 +110,28 @@ def kosinus(a, b):
 
 
 def ngramlar(t, n=8):
-    k = re.findall(r"\w+", t.lower())
+    k = re.findall(r"\w+", temizle(t).lower())
     return {" ".join(k[i:i + n]) for i in range(len(k) - n + 1)}
 
 
 def onceki_karsilastir(govde, dil, dosyalar):
-    r = ["\n## 9. Önceki metinlerle karşılaştırma\n"]
+    r = ["\n## 12. Önceki metinlerle karşılaştırma\n"]
     simdi = olc(govde, dil)
     prof = islev_profili(govde, dil)
     ng = ngramlar(govde)
-    r.append("| Metin | Kelime | Cümle ort. | Tire/1000 | Temkin/1000 | Üslup benzerliği | 8-gram ortüşme |")
+    r.append("| Metin | Kelime | Cümle ort. | Tire/1000 | Temkin/1000 | Üslup benzerliği | 8-gram örtüşme |")
     r.append("|---|---|---|---|---|---|---|")
     r.append(f"| **Denetlenen** | {simdi['kelime']} | {simdi['cumleOrt']} | {simdi['tire1000']} | {simdi['temkin1000']} | - | - |")
     eski_metinler, ortak_parca = [], []
     for d in dosyalar:
+        if not os.path.exists(d):
+            uyar(f"önceki metin bulunamadı: {d}")
+            r.append(f"| {os.path.basename(d)} | BULUNAMADI | | | | | |")
+            continue
         try:
             m, _ = oku(d)
         except Exception as e:  # okunamayan dosya raporu durdurmasin
+            uyar(f"önceki metin okunamadı: {d}: {e}")
             r.append(f"| {os.path.basename(d)} | okunamadı: {e} | | | | | |")
             continue
         m = govde_al(m)
@@ -156,48 +156,121 @@ def onceki_karsilastir(govde, dil, dosyalar):
     return r
 
 
-def denetle(metin, tablolu, dil, derlem, onceki):
+def iz_duzeyi(puan1000):
+    if puan1000 < 3:
+        return "DÜŞÜK"
+    if puan1000 < 8:
+        return "ORTA"
+    return "YÜKSEK"
+
+
+def denetle(metin, tablolu, dil, derlem, onceki, tur=None):
     ex = excess_listesi() if dil == "en" else set()
     norm = VARSAYILAN[dil]
     if derlem:
-        # Derlem yalniz ozetlerden kurulduysa govde icin kaba varsayilana dus
         govde_norm = derlem.get("norm_govde") or norm["govde"]
         ad = derlem.get("ad", "alan derlemi") + ("" if derlem.get("norm_govde") or not govde_norm else
                                                  "; gövde normları: " + norm["ad"])
         norm = {"ad": ad, "ozet": derlem.get("norm_ozet", {}), "govde": govde_norm}
-    r = ["# YZ izi denetim raporu\n",
-         f"Dil: **{dil}** · Kıyas derlemi: **{norm['ad']}**\n",
-         "Tek bir işaret kanıt değildir. Aynı paragrafta üst üste binen işaretler düzeltme önceliğini gösterir.\n"]
     govde = govde_al(metin)
+    tur_gerekce = "kullanıcı verdi"
+    if not tur:
+        tur, tur_gerekce = ozellik.tur_bul(govde, dil)
+    if tur != "akademik" and not derlem:
+        norm = {"ad": "yok (akademik olmayan tür; derlem önerilir)", "ozet": {}, "govde": {}}
     g = olc(govde, dil)
-    veri = {"dil": dil, "genel": g}
+    p = ozellik.profil(govde, dil)
+    k = g["kelime"] / 1000 or 1
+    kp = max(k, 0.3)  # kisa metinde tek isaret puani sisirmesin: payda en az 300 kelime
+    veri = {"dil": dil, "tur": tur, "genel": g, "profil": p}
 
-    r.append("## 1. Genel ölçüler (kaynakça hariç)\n")
+    # ---- sayimlar (ozet tablo icin once hesapla)
+    sa = +Counter({w: say(kelime_deseni(w), govde) for w in KELIME[dil]["A"]})
+    sb = +Counter({w: say(kelime_deseni(w), govde) for w in KELIME[dil]["B"]})
+    sc = +Counter({w: say(kelime_deseni(w), govde) for w in KELIME[dil]["C"]})
+    kal_satir, kal_say, kal_dis = [], Counter(), Counter()
+    tg = temizle(govde)
+    for desen, ad, oneri, kaynak, turler in KALIP[dil]:
+        for m in re.finditer(desen, tg, re.I | re.M):
+            uygun = tur_uyar(turler, tur)
+            bas = max(0, m.start() - 45)
+            baglam = tg[bas:m.end() + 25].replace("\n", " ").replace("|", "/")
+            kal_satir.append((tg.count("\n", 0, m.start()) + 1, ad + ("" if uygun else " (tür dışı)"), baglam, oneri, kaynak))
+            (kal_say if uygun else kal_dis)[ad] += 1
+    tekrar = ozellik.tekrar_eden_gruplar(govde, dil)
+    ritim = ozellik.ritim_tekrari(govde, dil)
+    sinyal = ozellik.genel_iz_sinyalleri(p, dil, ritim["paragraf"])
+    tur_fark = ozellik.tur_karsilastir(p, tur)
+    bicim = ozellik.bicim_izleri(govde, dil)
+    antislop = ozellik.antislop_tara(govde) if dil == "en" else Counter()
+    puan = (3 * sum(sa.values()) + 2 * sum(kal_say.values()) + sum(sc.values()) + 0.5 * sum(sb.values())
+            + sum(antislop.values())) / kp + 1.0 * len(sinyal) + 0.5 * len(tur_fark)
+    veri.update({"kelimeA": dict(sa), "kelimeB": dict(sb), "kelimeC": dict(sc), "kaliplar": dict(kal_say),
+                 "tekrar": tekrar, "sinyal": [a for a, _ in sinyal], "turFark": [f[0] for f in tur_fark],
+                 "bicim": bicim, "izPuani1000": round(puan, 1), "izDuzeyi": iz_duzeyi(puan)})
+
+    r = ["# YZ izi denetim raporu\n",
+         f"Dil: **{dil}** · Tür: **{ozellik.TURLER.get(tur, tur)}** ({tur_gerekce}) · Kıyas derlemi: **{norm['ad']}**\n",
+         "Tek bir işaret kanıt değildir. Aynı paragrafta üst üste binen işaretler düzeltme önceliğini gösterir.\n"]
+
+    r.append("## 0. Kısa tablo\n")
+    r.append("| Gösterge | Değer |\n|---|---|")
+    r.append(f"| İz düzeyi (ağırlıklı, 1000 kelimede) | **{iz_duzeyi(puan)}** ({round(puan, 1)}) |")
+    r.append(f"| Güçlü işaret kelimesi | {sum(sa.values())} |")
+    r.append(f"| Türe uyan kalıp | {sum(kal_say.values())} |")
+    r.append(f"| Genel ritim/yapı sinyali | {len(sinyal)}: {', '.join(a for a, _ in sinyal) or 'yok'} |")
+    r.append(f"| Türle uyumsuz ölçü | {len(tur_fark)}: {', '.join(ozellik.AD.get(f[0], f[0]) for f in tur_fark) or 'yok'} |")
+    r.append(f"| Tekrar eden kelime grubu | {len(tekrar)} |")
+    r.append(f"| Biçim izi | {len(bicim)} |")
+    r.append("\nEşik: 3 altı düşük, 3-8 orta, 8 üstü yüksek. Düzey yalnız düzeltme önceliği içindir.")
+
+    r.append("\n## 1. Genel ölçüler (kaynakça hariç)\n")
     r.append("| Ölçü | Metin | Derlem (Q1 / medyan / Q3) | Durum |\n|---|---|---|---|")
     adlar = {"cumleOrt": "Ortalama cümle (kelime)", "cumleSap": "Cümle uzunluğu sapması", "biz1000": "'Biz/we' dili /1000",
              "temkin1000": "Temkin dili /1000", "tire1000": "Uzun tire /1000", "sayi1000": "Sayı /1000"}
     for key, ad in adlar.items():
         n = norm["govde"].get(key)
         r.append(f"| {ad} | {g[key]} | {' / '.join(map(str, n[:3])) if n else '-'} | {kiyas(g[key], n)} |")
-    r.append(f"\n{g['kelime']} kelime, {g['cumle']} cümle, 40 kelimeyi aşan {g['uzun40']} cümle.")
-    if g["cumleSap"] and g["cumleOrt"] and g["cumleSap"] / g["cumleOrt"] < 0.35:
-        r.append("Cümle uzunlukları birbirine çok yakın (tekdüze ritim). İnsan metninde kısa ve uzun cümleler karışır.")
+    r.append(f"\n{g['kelime']} kelime, {g['cumle']} cümle, 40 kelimeyi aşan {g['uzun40']} cümle. Kod, formül, tablo ve bağlantılar ölçüme katılmadı.")
     if tablolu is not None:
         r.append(f"Tablolar dahil {len(govde_al(tablolu).split())} kelime (tablo hücreleri cümle sayılmaz).")
 
+    r.append("\n## 2. Dil türü profili\n")
+    r.append(f"Tür: **{ozellik.TURLER.get(tur, tur)}**. Bantlar kaba yol göstericidir (Biber boyutları ve tür gözlemleri); "
+             "kesin karşılaştırma için aynı türden derlem kur.\n")
+    r.append("| Ölçü | Metin | Türün beklentisi | Durum |\n|---|---|---|---|")
+    bant = ozellik.BANT.get(tur, {})
+    for key, ad in ozellik.AD.items():
+        d = p.get(key)
+        if d is None:
+            continue
+        alt, ust = bant.get(key, (None, None))
+        bek = "-" if alt is None and ust is None else f"{alt if alt is not None else ''}–{ust if ust is not None else ''}"
+        durum = next((f[3] for f in tur_fark if f[0] == key), "uygun" if key in bant else "-")
+        dn = (norm["govde"] or {}).get(key)
+        if dn:
+            durum += f"; derlem {dn[0]}-{dn[2]}: {kiyas(d, dn)}"
+        r.append(f"| {ad} | {d} | {bek} | {durum} |")
+    if sinyal:
+        r.append("\nTürden bağımsız sinyaller:")
+        for a, aciklama in sinyal:
+            r.append(f"- **{a}**: {aciklama}")
+
     bol = bolumle(metin)
     ozet = next((gv for a, gv in bol if re.match(r"(abstract|özet|öz)\b", a.lower())), None)
+    r.append("\n## 3. Özet\n")
     if ozet:
         ozet = "\n".join(l for l in ozet.split("\n") if not re.match(r"\s*(keywords|anahtar)", l.lower()))
         o = olc(ozet, dil)
         veri["ozet"] = o
-        r.append("\n## 2. Özet\n")
         for key, ad in [("kelime", "Kelime"), ("cumleOrt", "Ortalama cümle"), ("sayi1000", "Sayı /1000")]:
             n = norm["ozet"].get(key)
             r.append(f"- {ad}: **{o[key]}**" + (f" (derlem Q1 {n[0]}, medyan {n[1]}, Q3 {n[2]}, en yüksek {n[3]}) -> {kiyas(o[key], n)}" if n else ""))
         r.append(f"- 40 kelimeyi aşan cümle: {o['uzun40']}")
+    else:
+        r.append("- Özet bölümü yok.")
 
-    r.append("\n## 3. Bölümlere göre\n")
+    r.append("\n## 4. Bölümlere göre\n")
     r.append("| Bölüm | Kelime | Cümle ort. | >40 kelime | Biz/1000 | Temkin/1000 | Tire/1000 |\n|---|---|---|---|---|---|---|")
     for a, gv in bol:
         o = olc(gv, dil)
@@ -205,59 +278,65 @@ def denetle(metin, tablolu, dil, derlem, onceki):
             continue
         r.append(f"| {a[:40]} | {o['kelime']} | {o['cumleOrt']} | {o['uzun40']} | {o['biz1000']} | {o['temkin1000']} | {o['tire1000']} |")
 
-    k = len(govde.split()) / 1000 or 1
-    r.append("\n## 4. Kelime izleri\n")
-    sa = Counter({w: say(kelime_deseni(w), govde) for w in KELIME[dil]["A"]})
-    sb = Counter({w: say(kelime_deseni(w), govde) for w in KELIME[dil]["B"]})
-    sa, sb = +sa, +sb
+    r.append("\n## 5. Kelime izleri\n")
     r.append(f"- Güçlü işaret (her biri düzeltilmeli): {sum(sa.values())} -> " + (", ".join(f"{w} x{n}" for w, n in sa.most_common()) or "yok"))
     r.append(f"- Orta işaret: {sum(sb.values())} ({round(sum(sb.values()) / k, 1)}/1000; 15/1000 üstü mekanik ses verir) -> "
              + (", ".join(f"{w} x{n}" for w, n in sb.most_common(20)) or "yok"))
+    if KELIME[dil]["C"]:
+        r.append(f"- 2026 dönemi kelimeleri (Wikipedia, zayıf kanıt): {sum(sc.values())} -> " + (", ".join(f"{w} x{n}" for w, n in sc.most_common()) or "yok"))
     if ex:
-        sc = Counter(w for w in re.findall(r"[a-z]+", govde.lower()) if w in ex)
-        sc = Counter({w: n for w, n in sc.items() if w not in sa and w not in sb})
-        r.append(f"- Kobak vd. 2025 aşırı üslup kelimeleri (ek liste): {sum(sc.values())} ({round(sum(sc.values()) / k, 1)}/1000) -> "
-                 + (", ".join(f"{w} x{n}" for w, n in sc.most_common(15)) or "yok"))
-    veri["kelimeA"], veri["kelimeB"] = dict(sa), dict(sb)
+        sx = Counter(w for w in re.findall(r"[a-z]+", tg.lower()) if w in ex)
+        sx = Counter({w: n for w, n in sx.items() if w not in sa and w not in sb and w not in sc})
+        r.append(f"- Kobak vd. 2025 aşırı üslup kelimeleri (ek liste): {sum(sx.values())} ({round(sum(sx.values()) / k, 1)}/1000) -> "
+                 + (", ".join(f"{w} x{n}" for w, n in sx.most_common(15)) or "yok"))
 
-    r.append("\n## 5. Kalıp yapılar (satır numarasıyla)\n")
-    r.append("| Satır | Kalıp | Bağlam | Yerine |\n|---|---|---|---|")
-    kal_say = Counter()
-    for desen, ad, oneri in KALIP[dil]:
-        for m in re.finditer(desen, govde, re.I):
-            bas = max(0, m.start() - 45)
-            baglam = govde[bas:m.end() + 25].replace("\n", " ").replace("|", "/")
-            r.append(f"| {govde.count(chr(10), 0, m.start()) + 1} | {ad} | ...{baglam}... | {oneri} |")
-            kal_say[ad] += 1
-    if not kal_say:
-        r.append("| - | Kalıp bulunmadı | | |")
-    veri["kaliplar"] = dict(kal_say)
+    r.append("\n## 6. Kalıp yapılar (satır numarasıyla)\n")
+    r.append("Kaynak kodları: W Wikipedia, R Reinhart, U uygulayıcı gözlemi, T Türkçe gözlem (ayrıntı KAYNAKLAR.txt).\n")
+    r.append("| Satır | Kalıp | Bağlam | Yerine | Kaynak |\n|---|---|---|---|---|")
+    for sat, ad, baglam, oneri, kaynak in sorted(kal_satir)[:60]:
+        r.append(f"| {sat} | {ad} | ...{baglam}... | {oneri} | {kaynak} |")
+    if not kal_satir:
+        r.append("| - | Kalıp bulunmadı | | | |")
+    if len(kal_satir) > 60:
+        r.append(f"\n({len(kal_satir) - 60} kalıp daha var; JSON çıktısında tamamı.)")
 
-    r.append("\n## 6. Ritim\n")
-    uclu = re.findall(UCLU[dil], govde)
+    r.append("\n## 7. Tekrar eden kelime grupları ve ritim\n")
+    if tekrar:
+        r.append("Metin içinde tekrar eden 3-5 kelimelik gruplar (aynı ifade kalıbının dönmesi Antislop çalışmasının ana bulgusu):")
+        for gr, n in tekrar:
+            r.append(f"- '{gr}' x{n}")
+    else:
+        r.append("- Tekrar eden kelime grubu yok.")
+    uclu = re.findall(UCLU[dil], tg)
     r.append(f"- 'A, B ve C' üçlü sayım: {len(uclu)} ({round(len(uclu) / k, 1)}/1000). 10/1000 üstü ritmi mekanikleştirir.")
-    acilis = Counter(" ".join(p.strip().split(" ")[:2]) for p in govde.split("\n") if len(p.split()) > 5 and p.strip()[:1].isalpha())
-    tekrar = [(a, n) for a, n in acilis.most_common(8) if n > 2]
-    r.append("- Aynı iki kelimeyle başlayan paragraflar: " + (", ".join(f"'{a}' x{n}" for a, n in tekrar) or "tekrar yok"))
-    kalin = sum(1 for p in govde.split("\n") if re.match(r"\s*(\*\*[^*]+\*\*|[-•*]\s)", p))
-    paragraf = sum(1 for p in govde.split("\n") if len(p.split()) > 5)
-    if paragraf and kalin / paragraf > 0.3:
-        r.append(f"- Paragrafların %{round(kalin / paragraf * 100)}'i kalın başlık ya da madde imiyle başlıyor; düzyazıda olağan değil.")
-    veri["uclu1000"] = round(len(uclu) / k, 1)
+    r.append("- Aynı iki kelimeyle başlayan cümleler: " + (", ".join(f"'{a}' x{n}" for a, n in ritim["acilis"]) or "tekrar yok"))
+    if ritim["kapanisOrani"] is not None:
+        r.append(f"- Özetleyici cümleyle ('Bu…', 'Overall…') kapanan paragraf payı: %{round(ritim['kapanisOrani'] * 100)}"
+                 + (" (yüksek: paragraflar aynı ritimle bitiyor)" if ritim["kapanisOrani"] > 0.4 else ""))
+    if antislop:
+        r.append("- Antislop listesinden kalıp ifadeler (anlatı metninde önemli): " + ", ".join(f"'{a}' x{n}" for a, n in antislop.most_common(10)))
 
-    r.append("\n## 7. Öncelikli paragraflar (işaretler üst üste biniyor)\n")
-    pp = paragraf_puanla(govde, dil, ex)
+    r.append("\n## 8. Biçim izleri\n")
+    r.extend(f"- {b}" for b in bicim) if bicim else r.append("- Biçim izi yok.")
+
+    r.append("\n## 9. Öncelikli paragraflar (işaretler üst üste biniyor)\n")
+    pp = paragraf_puanla(govde, dil, tur)
     if not pp:
         r.append("- Üst üste binen işaret yok.")
     for yog, sat, pt, isaret, kal, b in pp[:8]:
         r.append(f"- **satır {sat}**, yoğunluk {yog}: " + ", ".join(filter(None, [
             ("kelime: " + ", ".join(isaret)) if isaret else "", ("kalıp: " + ", ".join(kal)) if kal else "",
             f"orta kelime x{b}" if b else ""])) + f"\n  > {pt[:260]}{'...' if len(pt) > 260 else ''}")
-    veri["oncelikli"] = [{"satir": s, "yogunluk": y, "metin": p[:400]} for y, s, p, *_ in pp[:8]]
+    veri["oncelikli"] = [{"satir": s, "yogunluk": y, "metin": p_[:400]} for y, s, p_, *_ in pp[:8]]
+    veri["kalipSatirlari"] = [{"satir": s, "kalip": a, "baglam": bg, "oneri": o, "kaynak": kn} for s, a, bg, o, kn in kal_satir]
 
-    r.append("\n## 8. En uzun cümleler (bölme adayı)\n")
+    r.append("\n## 10. En uzun cümleler (bölme adayı)\n")
     for s in sorted(cumleler(govde), key=lambda x: -len(x.split()))[:6]:
         r.append(f"- ({len(s.split())} kelime) {s[:220]}{'...' if len(s) > 220 else ''}")
+
+    if kal_dis:
+        r.append("\n## 11. Tür dışı kalıplar (düşük öncelik)\n")
+        r.append("- " + ", ".join(f"{a} x{n}" for a, n in kal_dis.most_common()))
 
     if onceki:
         r += onceki_karsilastir(govde, dil, onceki)
@@ -299,18 +378,22 @@ def md_docx(md, yol):
 
 def main():
     sys.stdout.reconfigure(encoding="utf-8")  # type: ignore[attr-defined]
-    ap = argparse.ArgumentParser()
+    sys.stderr.reconfigure(encoding="utf-8")  # type: ignore[attr-defined]
+    ap = argparse.ArgumentParser(description="YZ izi denetimi")
     ap.add_argument("metin")
     ap.add_argument("--cikti")
     ap.add_argument("--derlem")
     ap.add_argument("--onceki", nargs="*", default=[])
     ap.add_argument("--dil", choices=["tr", "en"])
+    ap.add_argument("--tur", choices=list(ozellik.TURLER), help="dil türü; verilmezse tahmin edilir")
     ap.add_argument("--json", action="store_true")
     a = ap.parse_args()
+    if not os.path.exists(a.metin):
+        sys.exit(f"Dosya bulunamadı: {a.metin}")
     metin, tablolu = oku(a.metin)
     dil = a.dil or dil_bul(metin)
     derlem = json.load(open(a.derlem, encoding="utf-8")) if a.derlem else None
-    rapor, veri = denetle(metin, tablolu, dil, derlem, a.onceki)
+    rapor, veri = denetle(metin, tablolu, dil, derlem, a.onceki, a.tur)
     if a.cikti:
         if a.cikti.lower().endswith(".docx"):
             md_docx(rapor, a.cikti)

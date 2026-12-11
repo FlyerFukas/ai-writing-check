@@ -1,0 +1,7 @@
+I moved the old server last weekend. It took longer than I thought, mostly because the backup script had a typo in the path and I didn't notice until Sunday morning.
+
+So here's what happened. The copy ran for six hours, finished without errors, and the new machine had an empty folder. Great. I checked the log, found the typo, fixed it, and ran it again. That time it worked.
+
+Honestly, the hard part wasn't the copy. It was the DNS. Our provider caches records for a day, so half the office saw the new box and half saw the old one until Monday. Two people emailed me about it. One of them was my boss.
+
+Next time I'll lower the TTL a week before. That's the whole lesson, really.

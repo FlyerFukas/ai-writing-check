@@ -21,6 +21,7 @@ import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from ortak import oku, normlar, dil_bul, govde_al  # noqa: E402
+import ozellik  # noqa: E402
 
 
 def ozet_coz(ters):
@@ -58,6 +59,7 @@ def openalex(sorgu, adet, dil, yil, yil_ust):
 
 def main():
     sys.stdout.reconfigure(encoding="utf-8")  # type: ignore[attr-defined]
+    sys.stderr.reconfigure(encoding="utf-8")  # type: ignore[attr-defined]
     ap = argparse.ArgumentParser()
     ap.add_argument("--sorgu")
     ap.add_argument("--klasor")
@@ -72,7 +74,7 @@ def main():
         k = openalex(a.sorgu, a.adet, a.dil, a.yil, a.yil_ust)
         dil = a.dil or dil_bul(" ".join(x["ozet"] for x in k[:5])) if k else (a.dil or "en")
         out["kayitlar"] = k
-        out["norm_ozet"] = normlar([x["ozet"] for x in k], dil)
+        out["norm_ozet"] = normlar([x["ozet"] for x in k], dil, ek=ozellik.profil)
         out["ad"] = f"OpenAlex: '{a.sorgu}' ({len(k)} özet)"
         print(f"{len(k)} özet alındı.")
     if a.klasor:
@@ -86,9 +88,13 @@ def main():
             except Exception as e:
                 print("Okunamadı:", f, e)
         dil = a.dil or (dil_bul(" ".join(metinler)[:20000]) if metinler else "en")
-        out["norm_govde"] = normlar(metinler, dil)
+        out["norm_govde"] = normlar(metinler, dil, ek=ozellik.profil)
         out["ad"] = (out["ad"] + " + " if out["ad"] else "") + f"yerel {len(metinler)} tam metin"
         print(f"{len(metinler)} tam metin okundu.")
+    if a.sorgu is None and a.klasor is None:
+        sys.exit("--sorgu ya da --klasor verin.")
+    if a.klasor and not os.path.isdir(a.klasor):
+        sys.exit(f"Klasör bulunamadı: {a.klasor}")
     if not out["kayitlar"]:
         sys.exit("Derlem boş: sorguyu genişletin ya da klasörü kontrol edin.")
     json.dump(out, open(a.cikti, "w", encoding="utf-8"), ensure_ascii=False, indent=1)

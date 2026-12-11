@@ -1,0 +1,77 @@
+YZ IZI DENETIMI: ARASTIRMA DAYANAKLARI (2026-12-11)
+
+Sozlukteki her kalibin yaninda kaynak kodu var (betikler/sozluk.py). Kodlar ve ne aldigimiz:
+
+W  Wikipedia: Signs of AI writing (WikiProject AI Cleanup), 2026-12 surumu
+   https://en.wikipedia.org/wiki/Wikipedia:Signs_of_AI_writing
+   Alinanlar: icerik izleri (onemi sisirme, yuzeysel -ing analizleri, belirsiz iliski "associated with",
+   belirsiz atif, "zorluklar ve gelecek" kapanisi), dil izleri (YZ kelime yogunlugu, "serves as" ile
+   yuklemden kacis, olumsuz kosutluk "not just X but Y / not X but Y / Y rather than X", uclu sayim,
+   sahte aralik "from X to Y"), bicim izleri (Title Case baslik, duzyazida kalin, satir ici baslikli
+   liste, baslikta emoji), sohbet kalintilari ve kaynak bulunurlugu cekinceleri ("based on available
+   information"), duzenleme ozeti dili ("ensured", "streamlined", "preserving"), insan yazisi isaretleri
+   (sade is/has, sade fiil "used/tried", nitelik "very/perhaps", "in order to" gibi uzun yapilar).
+   Donem listeleri: 2024 GPT-4 (delve, tapestry, testament...), 2024-2025 GPT-4o (align with, fostering,
+   showcasing...), 2025-2026 GPT-5 (emphasizing, enhance, highlighting), 2026 ve sonrasi (challenge,
+   clearer, dependable, echoed, leverage, matters, multifaceted, practical, prioritize, quietly, steady,
+   universally; 8-20 kelimelik siki cumle bandi). Sayfa 2026 listesini "guvenilmez kaynak" notuyla
+   veriyor; bu yuzden sozlukte ayri, zayif kategori (C).
+   Gecersiz gostergeler: kusursuz dilbilgisi, resmi/gundelik karisimi. Uzun tire artik "tarihsel" (2022-Eylul 2026).
+
+K  Kobak vd. 2025, Delving into LLM-assisted writing in biomedical publications through excess vocabulary,
+   Science Advances. arXiv:2406.07016. Asiri kelime listesi: veri/excess_words.csv (900 kelime, 407 uslup).
+
+L  Liang vd. 2024, Monitoring AI-Modified Content at Scale (ICLR hakem yorumlari), arXiv:2403.07183;
+   Mapping the Increasing Use of LLMs in Scientific Papers, arXiv:2404.01268.
+
+R  Reinhart vd. 2025, Do LLMs write like humans? Variation in grammatical and rhetorical styles, PNAS.
+   arXiv:2410.16107. Biber ozellikleriyle: talimatli modeller cumle sonu sifat-fiil yan cumlesini
+   (", highlighting...") 2-5 kat, adlastirmayi 1,5-2 kat fazla kullaniyor; fark buyuk modellerde de suruyor.
+
+M  Munoz-Ortiz, Gomez-Rodriguez, Vilares 2023, Contrasting Linguistic Patterns in Human and LLM-Generated
+   News Text. arXiv:2308.09067. Insan metninde cumle uzunlugu dagilimi daha genis, sozcuk cesitliligi
+   daha fazla; LLM daha cok sayi, sembol, yardimci fiil ve zamir kullaniyor.
+   -> ozellik.py: cumleCV (cumle uzunlugu cesitliligi) ve "tekduze ritim" sinyali.
+
+N  Nieth vd. 2026, How Human-Like Are LLMs? A Register-Aware Linguistic Evaluation Framework. arXiv:2605.23651.
+   Biber'in 67 ozelligiyle, tur (register) bazinda insan derlemine uzaklik. Hangi modelin insana yakin
+   oldugu ture gore degisiyor.
+   -> ozellik.py: olculerin metin turune gore yorumlanmasi (akademik, teknik, is, gundelik, web, sosyal, anlati).
+
+D  Kendro, Maloney, Jarvis 2025, Do LLMs produce texts with "human-like" lexical diversity? arXiv:2508.00086.
+   ChatGPT metinleri alti sozcuk cesitliligi boyutunun hepsinde insandan farkli; yeni modeller bazen
+   DAHA yuksek cesitlilik gosteriyor. -> MATTR yalniz derlemle kiyaslanir, tek basina iz sayilmaz.
+
+A  Paech vd. 2025, Antislop: A Comprehensive Framework for Identifying and Eliminating Repetitive Patterns
+   in Language Models. arXiv:2510.15061. Bazi kaliplar LLM ciktisinda insan metnine gore 1000 kattan fazla.
+   Veri: github.com/sam-paech/antislop-sampler (MIT). En sik 300 ifade veri/antislop_ifadeler.txt
+   (agirlikla anlati: "voice barely above a whisper", "couldn't help but feel").
+   -> ozellik.py: metin ici tekrar eden kalip ifadeler; anlati metninde Antislop taramasi.
+
+S  Shaib, Chakrabarty, Garcia-Olano, Wallace 2025, Measuring AI "Slop" in Text. arXiv:2509.19163.
+   Uzman gorusmeleriyle slop taksonomisi; ikili "slop" yargisi kismen oznel ama tutarlilik ve alaka
+   boyutlariyla iliskili. Tam otomatik olcum hala acik sorun. -> Raporda "tek isaret kanit degil" ilkesi,
+   SKILL.md'de baglam okumasi adimi.
+
+U  Uygulayici gozlemi (zayif kanit): Mimecast tehdit raporu ("I hope this message finds you well"
+   YZ ile yazilmis is e-postasi gostergesi), Oxford is e-postasi tur analizi (YZ ret e-postalari daha
+   kalipsal), Search Engine Land ("Not only... but also" okurun en cok yakaladigi kalip), PR Daily.
+   Is, web ve sosyal medya kaliplari bu gruptan; tek basina kullanilmaz.
+
+T  Turkce gozlem: Turkce icin olculmus bir YZ kelime listesi yok (Dergipark taramasinda yalniz
+   siniflandirici ve dedektor calismalari var). Turkce kaliplar, yukaridaki kategorilerin Turkce LLM
+   ciktisindaki karsiliklaridir: "-mekle kalmayip", "buyuk onem tasimaktadir", "isik tutmaktadir",
+   "gunumuzde/son yillarda", "egitimden sagliga" sahte araligi, "Peki bu ne anlama geliyor?" retorik
+   sorusu, "-mektedir" yigilmasi, e-posta kaliplari ("Umarim iyisinizdir", "cekinmeden ulasabilirsiniz").
+   Isaret olarak okunmali; Turkce derlem kurup kalibre etmek gelecekteki is.
+
+DIL TURU BEKLENTILERI (ozellik.py BANT)
+   Biber (1988) boyutlarinin genel yonleri: konusma/gundelik dil 1. ve 2. kisi, kisaltma, soru, kisa ve
+   degisken cumle; akademik dil adlastirma, edilgen, uzun ad obegi, az zamir; is dili 2. kisi, kisa
+   paragraf, eylem cagrisi. Bantlar kabadir; kesin sayi icin derlem_kur.py ile ayni turden derlem kurulur
+   (derlem artik tur profili olculerini de saklar).
+
+BILINEN SINIRLAR
+   - Tek isaret kanit degildir; dedektor degil, duzeltme onceligi aracidir.
+   - Turkce edilgen ve adlastirma sayimi yaklasiktir (morfolojik cozumleyici yok).
+   - Kisa metinlerde (300 kelime alti) puan, payda 300 kelimeye sabitlenerek yumusatilir.

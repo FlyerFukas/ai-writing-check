@@ -38,8 +38,16 @@ def atif_var(govde, ad, yil):
 
 
 def main():
+    import argparse
     sys.stdout.reconfigure(encoding="utf-8")  # type: ignore[attr-defined]
-    metin, tablolu = oku(sys.argv[1])
+    sys.stderr.reconfigure(encoding="utf-8")  # type: ignore[attr-defined]
+    ap = argparse.ArgumentParser(description="Kaynakça ve DOI denetimi")
+    ap.add_argument("metin")
+    ap.add_argument("--doi", action="store_true", help="her DOI'yi Crossref'te doğrula")
+    a = ap.parse_args()
+    if not os.path.exists(a.metin):
+        sys.exit(f"Dosya bulunamadı: {a.metin}")
+    metin, tablolu = oku(a.metin)
     t = (tablolu or metin).replace("’", "'").replace("‘", "'")
     govde, refs = ayir(t)
     print(f"Kaynak sayısı: {len(refs)}")
@@ -52,7 +60,7 @@ def main():
         print(f"Metinde atıf almayan kaynak: {len(atifsiz)}")
         for x in atifsiz:
             print("  -", x)
-    if "--doi" in sys.argv:
+    if a.doi:
         import requests
         dois = [(r, re.search(r"(10\.\d{4,9}/[^\s,;]+)", r)) for r in refs]
         dois = [(r, m.group(1).rstrip(".)")) for r, m in dois if m]
