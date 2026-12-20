@@ -1,54 +1,60 @@
 # yz-iz-denetimi
 
-**Metindeki yapay zekâ izlerini satır satır gösteren ve yerine ne yazılacağını öneren Claude Code skill'i. Türkçe ve İngilizce çalışır.** · [English](README.en.md)
+<p align="center">
+  <img src=".github/kapak.png" alt="Marked sentences in an English paragraph with the reason for each mark" width="100%">
+</p>
 
-Makaleyi, ödevi, e-postayı ya da README'yi veriyorsun. Araç izi bulduğu satırı, nedenini ve önerisini yazıyor. "Bunu yapay zekâ yazdı" demez, çünkü tek bir işaretten böyle bir sonuç çıkmaz.
+<p align="center"><b>Find the lines in your Turkish or English text that read like AI writing, and see what to write instead.</b></p>
 
-Depodaki örnek metinlerde ölçtüğü iz düzeyi (1000 kelimede, ağırlıklı):
+<p align="center">
+  <a href="LICENSE"><img src="https://img.shields.io/badge/license-PolyForm%20Noncommercial-0b2545" alt="license: PolyForm Noncommercial"></a>
+  <a href="SKILL.md"><img src="https://img.shields.io/badge/Claude%20Code-skill-D97757" alt="Claude Code: skill"></a>
+  <a href="testler/calistir.py"><img src="https://img.shields.io/badge/checks-40%20passing-2e7d32" alt="checks: 40 passing"></a>
+</p>
 
-| Örnek | Puan | Düzey |
+<p align="center">
+  <a href="#install">Install</a> · <a href="#what-it-checks">What it checks</a> · <a href="#limits">Limits</a> · <a href="README.tr.md">Türkçe</a>
+</p>
+
+Give it a paper, an email or a README. It returns the line, the reason it was marked and a suggestion. It never says "an AI wrote this", because no single sign can prove that.
+
+Scores on the sample texts in this repo (weighted signs per 1,000 words):
+
+| Sample | Score | Level |
 |---|---|---|
-| [Gündelik bir İngilizce yazı](testler/ornekler/insan_en.txt) | 0,0 | düşük |
-| [Kalıplarla dolu bir iş e-postası](testler/ornekler/is_tr.txt) | 63,2 | yüksek |
-| [YZ kalıplarıyla yazılmış Türkçe metin](testler/ornekler/ai_tr.txt) | 210,8 | yüksek |
+| [Everyday English note](testler/ornekler/insan_en.txt) | 0.0 | low |
+| [Business email full of stock phrases, Turkish](testler/ornekler/is_tr.txt) | 63.2 | high |
+| [English text written in AI patterns](testler/ornekler/ai_en.txt) | 290.2 | high |
 
-Örnekler aracı sınamak için seçildi. Bu tablo bir doğruluk oranı vermez.
+These samples were picked to test the tool. The table is not an accuracy rate.
 
-## Kurulum
+## Install
 
 ```bash
 git clone https://github.com/FlyerFukas/yz-iz-denetimi ~/.claude/skills/yz-iz-denetimi
 python -m pip install python-docx pypdf requests
 ```
 
-Claude Code'da yeni oturum açıp "şu metni YZ izi için denetle" yazman yeterli. Claude olmadan da çalışır:
+Open a new Claude Code session and ask it to check a text for AI writing signs. It also runs without Claude:
 
 ```bash
-python betikler/denetle.py metin.docx --tur akademik --cikti olcum.md
+python betikler/denetle.py text.docx --tur akademik --cikti report.md
 ```
 
-## Neye bakıyor?
+Code, comments and reports are in Turkish.
 
-- **Kelime ve kalıp:** Wikipedia'nın "Signs of AI writing" sayfası, Kobak ve arkadaşlarının kelime listesi ve Türkçe karşılıkları. Her kalıbın yanında kaynağı yazar.
-- **Ritim:** cümle uzunluğu ne kadar değişiyor, aynı ifade kaç kez dönüyor?
-- **Metnin türü:** "-mektedir" makalede olağan, gündelik mesajda iz sayılır. Yedi tür için ayrı beklenti var.
-- **Senin sesin:** önceki metinlerini verirsen üslubun ne kadar değiştiğini ölçer.
-- **Kaynaklar:** DOI'ler gerçekten var mı, başlıkla uyuşuyor mu?
+## What it checks
 
-Skill olarak çalıştığında sonucu düzeltme önerileriyle birlikte bir Word dosyasına yazar.
+- **Words and phrases** from Wikipedia's "Signs of AI writing", the excess vocabulary list by Kobak et al. and Turkish equivalents. Each pattern carries its source.
+- **Rhythm:** how much sentence length varies and which phrases repeat.
+- **Text type:** a phrase that is normal in a paper can look odd in a chat message. There are separate expectations for seven types.
+- **Your own voice:** pass in your older texts and it measures how far the style has moved.
+- **References:** whether each DOI exists and matches its title.
 
-## Sınırları
+## Limits
 
-Türkçe için ölçülmüş bir YZ kelime listesi bulamadım, bu yüzden Türkçe kalıplar gözleme dayanıyor. [KAYNAKLAR.txt](KAYNAKLAR.txt) hangi kalıbın güçlü, hangisinin zayıf kanıta dayandığını ayırıyor. Sonucu birini suçlamak için kullanma.
+I found no measured list of AI vocabulary for Turkish, so the Turkish patterns rest on observation. [KAYNAKLAR.txt](KAYNAKLAR.txt) separates strong evidence from weak. Please don't use the result to accuse anyone.
 
-## Test
+## Licence
 
-```bash
-python testler/calistir.py   # 40 geçti, 0 hata
-```
-
-Kaçırdığı ya da yanlış işaretlediği bir cümle bulursan [issue aç](https://github.com/FlyerFukas/yz-iz-denetimi/issues), örneği teste ekleyeyim.
-
-## Lisans
-
-Kişisel kullanım, araştırma ve eğitim ücretsiz ([PolyForm Noncommercial 1.0.0](LICENSE)). Ticari kullanım için [COMMERCIAL.md](COMMERCIAL.md). `veri/` altındaki iki liste başkalarının çalışması, [kendi lisanslarıyla](veri/UCUNCU-TARAF-LISANSLAR.txt) duruyor.
+Free for personal use, research and education under [PolyForm Noncommercial 1.0.0](LICENSE). Commercial use needs a licence, see [COMMERCIAL.md](COMMERCIAL.md). Two word lists in `veri/` belong to others and keep [their own licences](veri/UCUNCU-TARAF-LISANSLAR.txt).
