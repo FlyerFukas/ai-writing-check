@@ -44,7 +44,7 @@ D  Kendro, Maloney, Jarvis 2025, Do LLMs produce texts with "human-like" lexical
 
 A  Paech vd. 2025, Antislop: A Comprehensive Framework for Identifying and Eliminating Repetitive Patterns
    in Language Models. arXiv:2510.15061. Bazi kaliplar LLM ciktisinda insan metnine gore 1000 kattan fazla.
-   Veri: github.com/sam-paech/antislop-sampler (MIT). En sik 300 ifade veri/antislop_ifadeler.txt
+   Veri: github.com/sam-paech/antislop-sampler (Apache-2.0). En sik 300 ifade veri/antislop_ifadeler.txt
    (agirlikla anlati: "voice barely above a whisper", "couldn't help but feel").
    -> ozellik.py: metin ici tekrar eden kalip ifadeler; anlati metninde Antislop taramasi.
 

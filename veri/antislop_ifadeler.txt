@@ -1,4 +1,4 @@
-# Antislop (Paech vd. 2025, MIT lisansi) slop_phrases_2025-04-07.json listesinin en sik 300 ifadesi.
+# Antislop (Paech vd. 2025, Apache-2.0 lisansi) slop_phrases_2025-04-07.json listesinin en sik 300 ifadesi.
 # Kaynak: https://github.com/sam-paech/antislop-sampler . Liste agirlikla anlati/yaratici yazi ciktisindan cikarilmistir.
 took a deep breath
 voice barely above a whisper
