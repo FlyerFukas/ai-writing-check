@@ -1,7 +1,7 @@
 # yz-iz-denetimi
 
 <p align="center">
-  <img src=".github/kapak.png" alt="Marked sentences in an English paragraph with the reason for each mark" width="100%">
+  <img src=".github/kapak.gif" alt="Three signs of AI writing being marked in a short text, each with a reason" width="100%">
 </p>
 
 <p align="center"><b>Find the lines in your Turkish or English text that read like AI writing, and see what to write instead.</b></p>
