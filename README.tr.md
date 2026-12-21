@@ -1,5 +1,9 @@
 # yz-iz-denetimi
 
+<p align="center">
+  <img src=".github/kapak.gif" alt="Kısa bir metinde üç YZ izi işaretleniyor, her birinin nedeni var" width="100%">
+</p>
+
 **Metindeki yapay zekâ izlerini satır satır gösteren ve yerine ne yazılacağını öneren Claude Code skill'i. Türkçe ve İngilizce çalışır.** · [English](README.md)
 
 Makaleyi, ödevi, e-postayı ya da README'yi veriyorsun. Araç izi bulduğu satırı, nedenini ve önerisini yazıyor. "Bunu yapay zekâ yazdı" demez, çünkü tek bir işaretten böyle bir sonuç çıkmaz.
