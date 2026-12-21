@@ -7,7 +7,7 @@
 > *Free for personal, educational, research and nonprofit use. Any business or
 > commercial use requires a separate paid license.*
 
-yz-iz-denetimi deposundaki özgün metni **Furkan Akduman**'a aittir. Depo
+ai-writing-check deposundaki özgün metni **Furkan Akduman**'a aittir. Depo
 herkese açıktır; bu, yazılımın serbestçe ticarileştirilebileceği anlamına
 gelmez.
 
@@ -28,7 +28,7 @@ gelmez.
 
 ## İletişim
 
-- **GitHub:** [yz-iz-denetimi issues](https://github.com/FlyerFukas/yz-iz-denetimi/issues)
+- **GitHub:** [ai-writing-check issues](https://github.com/FlyerFukas/ai-writing-check/issues)
 - **LinkedIn:** [linkedin.com/in/furkanakduman](https://www.linkedin.com/in/furkanakduman/) (gizli konular için doğrudan mesaj)
 
 ## Sorumluluk

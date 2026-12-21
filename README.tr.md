@@ -1,4 +1,4 @@
-# yz-iz-denetimi
+# YZ İzi Denetimi
 
 <p align="center">
   <img src=".github/kapak.gif" alt="Kısa bir metinde üç YZ izi işaretleniyor, her birinin nedeni var" width="100%">
@@ -21,7 +21,7 @@ Depodaki örnek metinlerde ölçtüğü iz düzeyi (1000 kelimede, ağırlıklı
 ## Kurulum
 
 ```bash
-git clone https://github.com/FlyerFukas/yz-iz-denetimi ~/.claude/skills/yz-iz-denetimi
+git clone https://github.com/FlyerFukas/ai-writing-check ~/.claude/skills/yz-iz-denetimi
 python -m pip install python-docx pypdf requests
 ```
 
@@ -51,7 +51,7 @@ Türkçe için ölçülmüş bir YZ kelime listesi bulamadım, bu yüzden Türk�
 python testler/calistir.py   # 40 geçti, 0 hata
 ```
 
-Kaçırdığı ya da yanlış işaretlediği bir cümle bulursan [issue aç](https://github.com/FlyerFukas/yz-iz-denetimi/issues), örneği teste ekleyeyim.
+Kaçırdığı ya da yanlış işaretlediği bir cümle bulursan [issue aç](https://github.com/FlyerFukas/ai-writing-check/issues), örneği teste ekleyeyim.
 
 ## Lisans
 

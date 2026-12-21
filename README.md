@@ -1,4 +1,4 @@
-# yz-iz-denetimi
+# AI Writing Check
 
 <p align="center">
   <img src=".github/kapak.gif" alt="Three signs of AI writing being marked in a short text, each with a reason" width="100%">
@@ -31,7 +31,7 @@ These samples were picked to test the tool. The table is not an accuracy rate.
 ## Install
 
 ```bash
-git clone https://github.com/FlyerFukas/yz-iz-denetimi ~/.claude/skills/yz-iz-denetimi
+git clone https://github.com/FlyerFukas/ai-writing-check ~/.claude/skills/yz-iz-denetimi
 python -m pip install python-docx pypdf requests
 ```
 

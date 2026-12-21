@@ -62,7 +62,7 @@ Sohbette kısa özet ver: en önemli 3-5 öneri ve rapor yolu. Metni baştan yen
 ## Sistemi geliştirme
 - Yeni yanlış alarm ya da kaçan iz bulunca: örneği `testler/ornekler/` altına koy, beklentiyi `testler/calistir.py`'ye ekle, sözlüğü ya da ölçüyü düzelt, `py testler/calistir.py` hepsi geçmeden gönderme.
 - Yeni kalıp: `sozluk.py`'de `(regex, ad, öneri, kaynak, türler)` biçiminde ekle; kaynağını `KAYNAKLAR.txt`'ye yaz.
-- Değişiklikten sonra depoya commit ve push: `github.com/FlyerFukas/yz-iz-denetimi`.
+- Değişiklikten sonra depoya commit ve push: `github.com/FlyerFukas/ai-writing-check`.
 
 ## Ölçü eşikleri (yol gösterici)
 - Güçlü işaret kelimesi: her biri düzeltilir.
